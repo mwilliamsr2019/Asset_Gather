@@ -1,9 +1,11 @@
 # Asset_Gather
 Systems Asset Gathering Tool
 
-Collects the manufacturer, type, serial number, and asset tag from the first
-`Chassis Information` section reported by `dmidecode`. The values are recorded
-as reported by the firmware, including placeholders such as `Not Specified`.
+Collects the chassis type, serial number, and asset tag from the first
+`Chassis Information` section, and manufacturer and product name from the first
+`System Information` section reported by `dmidecode`. If the system manufacturer
+is missing or a firmware placeholder, the chassis manufacturer is used instead.
+Other values are recorded as reported, including firmware placeholders.
 
 ## Requirements
 
@@ -21,9 +23,9 @@ sudo python3 asset_gather.py --output-dir /path/to/inventory
 The output directory is created if needed and defaults to the current
 directory. Existing `chassis.json` and `chassis.xml` files are overwritten.
 Both files contain the same fields, named `manufacturer`, `type`,
-`serial_number`, and `asset_tag`; the XML root is `chassis`. The files may
+`serial_number`, `asset_tag`, and `product_name`; the XML root is `chassis`. The files may
 contain sensitive asset identifiers, so restrict access to the output directory.
 The command exits with an error if `dmidecode` fails or a required field is
-missing.
+section is missing. Missing individual fields are recorded as empty strings.
 
 Run the tests with `python3 -m unittest -v test_asset_gather`.

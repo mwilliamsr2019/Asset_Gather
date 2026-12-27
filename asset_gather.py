@@ -15,27 +15,39 @@ FIELDS = {
     "Serial Number": "serial_number",
     "Asset Tag": "asset_tag",
 }
+SYSTEM_FIELDS = {"Manufacturer": "manufacturer", "Product Name": "product_name"}
+PLACEHOLDERS = {
+    "not specified", "not applicable", "not available", "none", "unknown",
+    "default string", "to be filled by o.e.m.", "to be filled by oem",
+    "system serial number", "no asset tag", "n/a", "na", "null",
+}
 
 
-def parse_chassis(output):
-    """Return the required fields from the first Chassis Information section."""
-    in_chassis = False
-    result = {}
+def parse_section(output, section, fields):
+    """Return values from the first matching dmidecode section."""
+    in_section = False
+    result = {key: "" for key in fields.values()}
     for line in output.splitlines():
-        if not in_chassis:
-            if line.strip() == "Chassis Information":
-                in_chassis = True
+        if not in_section:
+            if line.strip() == section:
+                in_section = True
             continue
         if line and not line[0].isspace():
             break
         name, separator, value = line.strip().partition(":")
-        if separator and name in FIELDS:
-            result[FIELDS[name]] = value.strip()
-
-    missing = [name for name, key in FIELDS.items() if not result.get(key)]
-    if missing:
-        raise ValueError("Chassis Information is missing: " + ", ".join(missing))
+        if separator and name in fields:
+            result[fields[name]] = value.strip()
+    if not in_section:
+        raise ValueError(f"{section} section not found")
     return result
+
+
+def parse_chassis(output):
+    return parse_section(output, "Chassis Information", FIELDS)
+
+
+def usable(value):
+    return bool(value.strip()) and value.strip().casefold() not in PLACEHOLDERS
 
 
 def main(argv=None):
@@ -52,6 +64,14 @@ def main(argv=None):
             check=True, capture_output=True, text=True,
         )
         chassis = parse_chassis(completed.stdout)
+        completed = subprocess.run(
+            ["dmidecode", "--type", "system"],
+            check=True, capture_output=True, text=True,
+        )
+        system = parse_section(completed.stdout, "System Information", SYSTEM_FIELDS)
+        if usable(system["manufacturer"]):
+            chassis["manufacturer"] = system["manufacturer"]
+        chassis["product_name"] = system["product_name"]
         args.output_dir.mkdir(parents=True, exist_ok=True)
         (args.output_dir / "chassis.json").write_text(
             json.dumps(chassis, indent=2, ensure_ascii=False) + "\n",
